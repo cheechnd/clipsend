@@ -190,8 +190,10 @@ private struct ShareFile { let url: URL; let name: String; let mime: String; let
         do {
             for provider in providers {
                 try Task.checkCancellation()
-                if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) || provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
-                    let type = provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) ? UTType.fileURL.identifier : UTType.image.identifier
+                let fileType = [UTType.fileURL, .image, .movie].first {
+                    provider.hasItemConformingToTypeIdentifier($0.identifier)
+                }
+                if let type = fileType?.identifier {
                     let file = try await copyProviderFile(provider, type: type)
                     let values = try file.resourceValues(forKeys: [.fileSizeKey, .contentTypeKey])
                     guard let size = values.fileSize, size <= 128 * 1024 * 1024 else { throw ShareError.limit }

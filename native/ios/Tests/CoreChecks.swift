@@ -2,6 +2,16 @@ import Foundation
 
 @main struct CoreChecks {
     static func main() throws {
+        // iOS filters Share-sheet apps by these declared types before our loader runs.
+        let shareInfo = try Data(contentsOf: URL(fileURLWithPath: "ShareExtension-Info.plist"))
+        let plist = try PropertyListSerialization.propertyList(from: shareInfo, format: nil) as! [String: Any]
+        let extensionInfo = plist["NSExtension"] as! [String: Any]
+        let attributes = extensionInfo["NSExtensionAttributes"] as! [String: Any]
+        let activation = attributes["NSExtensionActivationRule"] as! [String: Any]
+        for kind in ["Movie", "Image", "File"] {
+            precondition(activation["NSExtensionActivationSupports\(kind)WithMaxCount"] as? Int == 16,
+                         "Share extension must be offered for up to 16 \(kind.lowercased()) attachments")
+        }
         let fractional = "2026-11-09T03:15:40.123456789Z"
         let whole = "2026-11-09T03:15:40Z"
         precondition(ProtocolDate.parse(fractional) != nil, "Go RFC3339Nano timestamp rejected")
