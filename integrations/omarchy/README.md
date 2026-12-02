@@ -49,8 +49,9 @@ window expires. Attachments have an explicit Open action for supported system
 viewers, as well as Save. Incoming deliveries automatically open Inbox on the
 active desktop output. The bar icon stays neutral; its underline marks an open panel. **Devices** holds pairing, rename/unpair, and an
 explicit restart confirmation that explains what will be cleared.
-Opening the panel does not read the clipboard. PNG and JPEG images can be copied
-without changing their encoded bytes. Other attachments can be explicitly saved.
+Opening the panel does not read the clipboard. Copy image offers PNG for clipboard
+compatibility. JPEG photos are decoded with their camera orientation and copied as
+PNG; Save preserves the original bytes. Other attachments can be explicitly saved.
 Tab navigates controls and Ctrl+Tab switches views. Escape cancels an inline
 edit, recipient selection, or pairing/restart confirmation, then returns from
 a secondary view to Send before closing the panel. Navigation preserves drafts.

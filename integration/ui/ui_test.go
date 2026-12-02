@@ -129,7 +129,7 @@ func start(t *testing.T) (*harness, string) {
 	if err := os.Mkdir(stubDir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(stubDir, "wl-copy"), []byte("#!/bin/sh\ncat > \"$CLIPSEND_TEST_CLIPBOARD\"\n"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(stubDir, "wl-copy"), []byte("#!/bin/sh\nprintf '%s' \"$2\" > \"$CLIPSEND_TEST_CLIPBOARD.type\"\ncat > \"$CLIPSEND_TEST_CLIPBOARD\"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(stubDir, "wl-paste"), []byte("#!/bin/sh\n[ \"$3\" = text ] || exit 1\ncat \"$CLIPSEND_TEST_CLIPBOARD\"\n"), 0700); err != nil {
@@ -453,8 +453,39 @@ func TestPairWhileReceivingAndCopyImages(t *testing.T) {
 		h.send("copy-"+format, "copy", event{"transferId": id, "itemId": "picture"})
 		h.wait("copy-"+format, "result")
 		copied, err := os.ReadFile(filepath.Join(h.config, "clipboard-fixture"))
-		if err != nil || !bytes.Equal(copied, data) {
-			t.Fatalf("%s clipboard bytes changed: %v", format, err)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mime, err := os.ReadFile(filepath.Join(h.config, "clipboard-fixture.type"))
+		if err != nil || string(mime) != "image/png" {
+			t.Fatalf("%s Copy did not offer PNG: %q %v", format, mime, err)
+		}
+		if format == "png" && !bytes.Equal(copied, data) {
+			t.Fatal("PNG clipboard bytes changed")
+		}
+		original, _, err := image.Decode(bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		pasted, err := png.Decode(bytes.NewReader(copied))
+		if err != nil {
+			t.Fatalf("%s Copy is not decodable PNG: %v", format, err)
+		}
+		if original.Bounds() != pasted.Bounds() {
+			t.Fatal("clipboard image dimensions changed")
+		}
+		for y := 0; y < original.Bounds().Dy(); y++ {
+			for x := 0; x < original.Bounds().Dx(); x++ {
+				if color.NRGBAModel.Convert(original.At(x, y)) != color.NRGBAModel.Convert(pasted.At(x, y)) {
+					t.Fatal("clipboard image pixels changed")
+				}
+			}
+		}
+		h.send("save-original-"+format, "save", event{"transferId": id, "itemId": "picture", "path": filepath.Join(h.config, "original."+format)})
+		h.wait("save-original-"+format, "result")
+		saved, err := os.ReadFile(filepath.Join(h.config, "original."+format))
+		if err != nil || !bytes.Equal(saved, data) {
+			t.Fatal("Copy changed the original attachment")
 		}
 	}
 }

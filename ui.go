@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"image"
 	_ "image/jpeg"
-	_ "image/png"
+	"image/png"
 	"io"
 	"net"
 	"net/http"
@@ -28,6 +28,7 @@ import (
 
 	"clipsend/internal/direct"
 	"clipsend/internal/relay"
+	"github.com/disintegration/imaging"
 	"github.com/grandcat/zeroconf"
 	"github.com/skip2/go-qrcode"
 )
@@ -1184,19 +1185,44 @@ func copyInboxItem(b *direct.Inbox, transfer, item string) error {
 	if e != nil {
 		return e
 	}
-	cfg, format, e := image.DecodeConfig(bytes.NewReader(data))
-	if e != nil || cfg.Width < 1 || cfg.Height < 1 || int64(cfg.Width)*int64(cfg.Height) > 100_000_000 {
-		return errors.New("image is not safely decodable")
-	}
-	if format != "png" && format != "jpeg" {
-		return errors.New("copy supports PNG and JPEG images; save other formats instead")
+	data, e = imageClipboardPNG(data)
+	if e != nil {
+		return e
 	}
 	copyCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(copyCtx, "wl-copy", "--type", "image/"+format)
+	cmd := exec.CommandContext(copyCtx, "wl-copy", "--type", "image/png")
 	cmd.Stdin = bytes.NewReader(data)
 	return cmd.Run()
 }
+
+// PNG is the interoperable clipboard representation, including for Codex's
+// Wayland image reader. Keep the inbox original unchanged for explicit Save.
+func imageClipboardPNG(data []byte) ([]byte, error) {
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || cfg.Width < 1 || cfg.Height < 1 || int64(cfg.Width)*int64(cfg.Height) > 100_000_000 {
+		return nil, errors.New("image is not safely decodable")
+	}
+	switch format {
+	case "png":
+		return data, nil
+	case "jpeg":
+		// Bake the phone camera's EXIF orientation into pixels before losing metadata.
+		decoded, err := imaging.Decode(bytes.NewReader(data), imaging.AutoOrientation(true))
+		if err != nil {
+			return nil, errors.New("image is not safely decodable")
+		}
+		var encoded bytes.Buffer
+		encoder := png.Encoder{CompressionLevel: png.BestSpeed}
+		if err := encoder.Encode(&encoded, decoded); err != nil {
+			return nil, errors.New("could not prepare clipboard image")
+		}
+		return encoded.Bytes(), nil
+	default:
+		return nil, errors.New("copy supports PNG and JPEG images; save other formats instead")
+	}
+}
+
 func decodeUIBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	b, e := io.ReadAll(r.Body)
