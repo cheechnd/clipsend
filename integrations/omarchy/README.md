@@ -36,8 +36,8 @@ disabling this plugin leaves the standalone CLI usable.
 
 The panel opens on **Send**, with a compact ClipSend header and receiving state.
 Select the recipient row to reveal paired devices, then send the clipboard or
-use the file row to choose or drop files. **Inbox** and **Devices** are navigation
-rows below the send actions; the header back arrow returns to Send. The file
+use the file row to choose or drop files. **Send**, **Inbox**, and **Devices**
+tabs stay visible at the top of the panel. The file
 picker keeps the destination selected when it opened. A failed send offers a retry labelled with its original destination; clipboard retry
 reads the current clipboard, while file retry uses the same paths.
 
@@ -55,7 +55,7 @@ PNG; Save preserves the original bytes. Other attachments can be explicitly save
 Tab navigates controls and Ctrl+Tab switches views. Escape cancels an inline
 edit, recipient selection, or pairing/restart confirmation, then returns from
 a secondary view to Send before closing the panel. Navigation preserves drafts.
-The header/back action and feedback stay visible while content scrolls; focused
+The header tabs and feedback stay visible while content scrolls; focused
 content is brought into view.
 
 `manifest.json` registers a shared service and an on demand bar widget.

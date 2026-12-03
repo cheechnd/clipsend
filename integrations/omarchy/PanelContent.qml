@@ -140,16 +140,40 @@ FocusScope {
       width: parent.width
       foreground: root.fg
       title: "ClipSend"
-      meta: root.tab === "send" ? strings.t(root.receiving ? "receivingOn" : "receivingOff") : strings.t(root.tab === "receive" ? "inbox" : "devices")
+      meta: strings.t(root.receiving ? "receivingOn" : "receivingOff")
       iconComponent: Glyph { text: "󰆏"; font.pixelSize: Style.font.display }
       trailingControl: IconAction {
-        id: backButton
+        id: refreshButton
         objectName: "headerAction"
-        iconText: root.tab === "send" ? "󰑓" : "󰁍"
-        tooltipText: strings.t(root.tab === "send" ? "refresh" : "backToSend")
-        enabled: root.tab !== "send" || !!root.service
+        iconText: "󰑓"
+        tooltipText: strings.t("refresh")
+        enabled: !!root.service
         Component.onCompleted: root.headerAction = this
-        onClicked: if (root.tab === "send") root.service.refresh(); else root.showTab("send")
+        onClicked: root.service.refresh()
+      }
+    }
+    RowLayout {
+      width: parent.width
+      spacing: Style.space(6)
+      Repeater {
+        model: [
+          { view: "send", label: strings.t("send") },
+          { view: "receive", label: root.inbox.length
+            ? strings.t("inboxCount").arg(Commons.I18n.formatNumber(root.inbox.length))
+            : strings.t("inbox") },
+          { view: "manage", label: strings.t("devices") }
+        ]
+        delegate: Action {
+          required property var modelData
+          objectName: "tab-" + modelData.view
+          Layout.fillWidth: true
+          Layout.preferredWidth: 1
+          text: modelData.label
+          selected: root.tab === modelData.view
+          Accessible.role: Accessible.PageTab
+          Accessible.selected: selected
+          onClicked: if (!selected) root.showTab(modelData.view)
+        }
       }
     }
     Rule {}
@@ -301,27 +325,7 @@ FocusScope {
           Hint { width: parent.width; visible: !!root.failedSend && root.failedSend.source === "clipboard"; text: strings.t("retryClipboardHint") }
           Action { text: root.failedSend && root.failedSend.source === "files" ? strings.t("retryFiles") : strings.t("retryClipboard"); bordered: true; enabled: !!root.service; onClicked: root.service.retryFailed() }
         }
-        Rule {}
-        Column {
-          width: parent.width
-          spacing: Style.space(2)
-          ActionRow {
-            id: inboxLink
-            objectName: "inboxLink"
-            width: parent.width
-            title: strings.t("inbox")
-            glyph: "󰇚"
-            detail: root.inbox.length ? Commons.I18n.formatNumber(root.inbox.length) : ""
-            onClicked: root.showTab("receive")
-          }
-          ActionRow {
-            width: parent.width
-            title: strings.t("devices")
-            glyph: "󰌷"
-            detail: Commons.I18n.formatNumber(root.devices.length)
-            onClicked: root.showTab("manage")
-          }
-        }
+
       }
 
       Column {
@@ -346,12 +350,13 @@ FocusScope {
           onClicked: root.request("receive", { enabled: !root.receiving })
         }
         Hint { visible: root.inbox.length === 0; width: parent.width; text: root.receiving ? strings.t("emptyInboxOn") : strings.t("emptyInboxOff") }
-        Row {
+        Action {
+          id: clearAll
           visible: root.inbox.length > 0
-          width: parent.width
-          spacing: Style.space(12)
-          Hint { width: parent.width - clearAll.width - parent.spacing; text: strings.t("inboxHint"); anchors.verticalCenter: parent.verticalCenter }
-          Action { id: clearAll; text: strings.t("clearAll"); fontSize: Style.font.bodySmall; onClicked: root.service.clearAll() }
+          anchors.right: parent.right
+          text: strings.t("clearAll")
+          fontSize: Style.font.bodySmall
+          onClicked: root.service.clearAll()
         }
         Repeater {
           model: root.inbox

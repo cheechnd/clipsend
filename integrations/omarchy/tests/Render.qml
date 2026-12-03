@@ -157,6 +157,16 @@ Window {
         scroll.contentY = scroll.contentHeight - scroll.height
         panel.focusCurrent()
         window.assert(scroll.contentY === 0, "Focus brings receive control back into view")
+        var sendTab = window.find(panel, "tab-send")
+        var inboxTab = window.find(panel, "tab-receive")
+        window.assert(inboxTab.selected && sendTab.visible, "Inbox identifies the active view and keeps Send visible")
+        scroll.contentY = Math.max(0, scroll.contentHeight - scroll.height)
+        var callsBeforeNavigation = fixture.calls.length
+        input.mouseClick(sendTab)
+        window.assert(panel.tab === "send" && sendTab.selected, "One click from the scrolled inbox opens Send")
+        input.mouseClick(inboxTab)
+        window.assert(panel.tab === "receive" && inboxTab.selected, "One click from Send opens Inbox")
+        window.assert(fixture.receiving && fixture.calls.length === callsBeforeNavigation, "Switching views does not change receiving or send anything")
       }
       if (name === "busy") window.assert(window.activeFocusItem.objectName === "headerAction", "Busy send falls back to visible header action")
       if (name === "retry") {
