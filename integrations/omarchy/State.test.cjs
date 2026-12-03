@@ -8,6 +8,12 @@ const context = {};
 vm.runInNewContext(source, context, { filename: 'State.js' });
 const reduce = context.reduce;
 const json = value => JSON.parse(JSON.stringify(value));
+const droppedFilePaths = urls => json(context.droppedFilePaths(urls));
+assert.deepEqual(droppedFilePaths(['file:///tmp/A%20file.png', 'file:///tmp/%E9%9B%AA.mov']), ['/tmp/A file.png', '/tmp/雪.mov']);
+for (const bad of ['sftp://example.test/file', 'file://remote/tmp/file', 'file:///tmp/%ZZ', 'file:///tmp/%00'])
+  assert.deepEqual(droppedFilePaths(['file:///tmp/valid', bad]), []);
+assert.deepEqual(droppedFilePaths(Array(17).fill('file:///tmp/file')), []);
+
 const base = () => ({
   requestActions: { pair1: 'pair', devices1: 'devices', inbox1: 'inbox' },
   activeRequest: '', pairRequest: 'pair1', pairCancelling: false, devices: [], inbox: [], selectedAlias: '', receiving: false,
@@ -132,9 +138,6 @@ const result = (id, extra = {}) => ({ version: 1, id, type: 'result', ...extra }
   assert.match(qml, /function close\(\)/);
   assert.match(service, /property bool receiving: false/);
   assert.match(service, /if \(activeRequest\).*A transfer is already in progress/);
-  const content = fs.readFileSync(path.join(__dirname, "PanelContent.qml"), "utf8");
-  assert.match(content, /drag\.accepted = drag\.hasUrls && !!root\.selectedAlias && !root\.sending/);
-  assert.match(content, /paths\.length && root\.selectedAlias && !root\.sending/);
   assert.match(service, /Component\.onDestruction: uiProcess\.running = false/);
 }
 

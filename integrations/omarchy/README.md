@@ -36,7 +36,9 @@ disabling this plugin leaves the standalone CLI usable.
 
 The panel opens on **Send**, with a compact ClipSend header and receiving state.
 Select the recipient row to reveal paired devices, then send the clipboard or
-use the file row to choose or drop files. **Send**, **Inbox**, and **Devices**
+use the file row to choose files. Start a drag in your file manager with the
+panel closed, then drop the files on the ClipSend bar icon. Choose the
+destination and press **Send** in the panel. **Send**, **Inbox**, and **Devices**
 tabs stay visible at the top of the panel. The file
 picker keeps the destination selected when it opened. A failed send offers a retry labelled with its original destination; clipboard retry
 reads the current clipboard, while file retry uses the same paths.

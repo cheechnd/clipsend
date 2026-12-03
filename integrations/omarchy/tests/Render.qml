@@ -14,7 +14,7 @@ Window {
   color: Commons.Color.popups.background
   TestCase { id: input; name: "PanelInteraction"; when: false }
   property int step: 0
-  property var frames: ["send", "chooser", "inbox", "clear", "undo", "devices", "empty", "busy", "retry", "retry-files", "pairing", "approval", "narrow", "narrow-send", "light"]
+  property var frames: ["send", "chooser", "inbox", "clear", "undo", "devices", "empty", "busy", "retry", "retry-files", "pairing", "approval", "narrow", "narrow-send", "light", "drop"]
   property int dismissals: 0
   QtObject { id: fakeShell; property string summoned: ""; function summon(id, payload) { summoned = id; return true } }
   Plugin.Service { id: undoService; shell: fakeShell }
@@ -109,6 +109,12 @@ Window {
       if (name === "narrow") { window.width = 300; window.height = 430; fixture.approval = null; fixture.pairing = null; fixture.pairRequest = ""; fixture.devices = [{alias:"A very long device alias that should elide"}]; fixture.selectedAlias = fixture.devices[0].alias; panel.confirmRestart = true }
       if (name === "narrow-send") { panel.confirmRestart = false; panel.showTab("send") }
       if (name === "light") { Style.styleOverrides = ({}); Commons.Color.accent = "#235bab"; Commons.Color.popups.background = "#fafafa"; Commons.Color.popups.text = "#202020"; Commons.Color.foreground = "#202020"; panel.showTab("send"); fixture.notice = "Sent"; fixture.noticeKind = "success" }
+      if (name === "drop") {
+        fixture.notice = ""
+        fixture.selectedAlias = "iPad"
+        fixture.devices = [{alias: "iPad"}]
+        panel.stageFiles(["/tmp/A file.png", "/tmp/雪.mov"])
+      }
       capture.name = name
       capture.start()
       window.step++
@@ -120,6 +126,19 @@ Window {
     interval: 120
     onTriggered: {
       window.checkText(panel)
+      if (name === "drop") {
+        var stagedSend = window.find(panel, "sendClipboard")
+        var beforeDropSend = fixture.calls.length
+        window.assert(panel.tab === "send" && stagedSend.text === "Send 2 files", "Drop opens Send with the whole selection queued")
+        input.mouseClick(stagedSend)
+        var request = fixture.calls[beforeDropSend]
+        window.assert(request && request.alias === "iPad" && request.files.join("|") === "/tmp/A file.png|/tmp/雪.mov", "Confirmation sends queued paths to the chosen device")
+        window.assert(panel.stagedFiles.length === 0, "Confirmation clears the staged selection")
+        panel.stageFiles(["/tmp/Another file.png"])
+        input.mouseClick(window.findText(panel, "Cancel"))
+        window.assert(fixture.calls.length === beforeDropSend + 1 && panel.stagedFiles.length === 0, "Cancel clears the selection without sending")
+        panel.stageFiles(["/tmp/A file.png", "/tmp/雪.mov"])
+      }
       if (name === "send") {
         var send = window.find(panel, "sendClipboard")
         send.forceActiveFocus()

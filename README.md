@@ -39,15 +39,19 @@ notification opens ClipSend to retrieve it. Each send and notification targets o
 the named paired device. Notification service failure does not
 prevent opening the app manually while the send is pending.
 
+On Omarchy, [Flea’s Actions menu](integrations/flea/README.md) can send selected
+files straight to a paired device.
+
 ## Optional desktop panel
 
 The [Omarchy plugin](integrations/omarchy/README.md) provides Send, Inbox, and
 Devices tabs. It uses the same Go binary, pairings, and aliases as the CLI. Open
 it with its bar icon or `omarchy-shell shell summon clipsend.omarchy '{}'`.
 
-Choose a device and **Send clipboard**, choose files, or drop files into the
-panel. Transfers show progress and support cancellation. Failed sends offer an
-explicit retry; retrying the clipboard reads its current contents.
+Choose a device and **Send clipboard**, choose files, or drop files on the
+ClipSend bar icon and confirm the destination in the panel. Transfers show
+progress and support cancellation. Failed sends offer an explicit retry.
+Retrying the clipboard reads its current contents.
 
 Turn on **Receive on this computer** in Inbox to send back from iOS. In ClipSend,
 expand **Send to a computer**, or choose **ClipSend** in another app's Share menu.

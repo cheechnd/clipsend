@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Dialogs
 import qs.Commons
 import qs.Ui
+import "State.js" as UiState
 
 BarWidget {
   id: root
@@ -41,6 +42,30 @@ BarWidget {
     active: root.opened
     useActiveColor: false
     onPressed: root.toggle()
+  }
+  DropArea {
+    id: barDrop
+    anchors.fill: parent
+    enabled: !!root.clipService && !root.clipService.activeRequest
+    onEntered: function(drag) { drag.accepted = (drag.supportedActions & Qt.CopyAction) !== 0 && UiState.droppedFilePaths(drag.urls).length > 0 }
+    onDropped: function(drop) {
+      var paths = UiState.droppedFilePaths(drop.urls)
+      if (!paths.length || !enabled || !(drop.supportedActions & Qt.CopyAction)) {
+        drop.accepted = false
+        return
+      }
+      drop.accept(Qt.CopyAction)
+      root.open()
+      Qt.callLater(function() {
+        if (panel.loadedContent) panel.loadedContent.stageFiles(paths)
+      })
+    }
+    Rectangle {
+      anchors.fill: parent
+      visible: barDrop.containsDrag
+      color: Style.selectedFillFor(Color.foreground, Color.accent)
+      radius: Style.cornerRadius
+    }
   }
   KeyboardPanel {
     id: panel

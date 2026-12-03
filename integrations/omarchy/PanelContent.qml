@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "State.js" as UiState
 
 FocusScope {
   id: root
@@ -15,6 +16,7 @@ FocusScope {
   property string removeAlias: ""
   property bool confirmRestart: false
   property bool choosingTarget: false
+  property var stagedFiles: []
   property Item headerAction: null
   readonly property var devices: service ? service.devices : []
   readonly property var inbox: service ? service.inbox : []
@@ -47,6 +49,10 @@ FocusScope {
     scroll.contentY = 0
     Qt.callLater(focusCurrent)
   }
+  function stageFiles(paths) {
+    stagedFiles = paths
+    showTab("send")
+  }
   function focusCurrent() {
     var item
     if (tab === "send") item = sendClipboard.enabled ? sendClipboard : root.devices.length === 0 ? addFirst : headerAction
@@ -77,6 +83,7 @@ FocusScope {
     if (choosingTarget) { choosingTarget = false; target.forceActiveFocus() }
     else if (editAlias || removeAlias || confirmRestart) { editAlias = ""; removeAlias = ""; confirmRestart = false; focusCurrent() }
     else if (tab !== "send") showTab("send")
+    else if (stagedFiles.length) { stagedFiles = []; focusCurrent() }
     else dismiss()
   }
   Keys.onPressed: function(event) {
@@ -274,45 +281,44 @@ FocusScope {
             width: parent.width
             implicitHeight: Style.space(44)
             iconText: ""
-            text: strings.t("sendClipboard")
+            text: root.stagedFiles.length
+              ? strings.tn("sendDroppedFiles", root.stagedFiles.length).arg(Commons.I18n.formatNumber(root.stagedFiles.length))
+              : strings.t("sendClipboard")
             selected: true
             enabled: !!root.selectedAlias && !root.sending
-            onClicked: root.service.send(root.selectedAlias, [])
+            onClicked: {
+              root.service.send(root.selectedAlias, root.stagedFiles)
+              root.stagedFiles = []
+            }
           }
           DropArea {
             id: dropArea
             width: parent.width
             height: Style.space(40)
-            onEntered: function(drag) { drag.accepted = drag.hasUrls && !!root.selectedAlias && !root.sending }
+            onEntered: function(drag) { drag.accepted = !root.sending && (drag.supportedActions & Qt.CopyAction) !== 0 && UiState.droppedFilePaths(drag.urls).length > 0 }
             onDropped: function(drop) {
-              var paths = []
-              for (var i = 0; i < drop.urls.length; i++) {
-                var path = String(drop.urls[i])
-                if (path.indexOf("file://") === 0) paths.push(decodeURIComponent(path.replace(/^file:\/\//, "")))
+              var paths = UiState.droppedFilePaths(drop.urls)
+              if (!paths.length || root.sending || !(drop.supportedActions & Qt.CopyAction)) {
+                drop.accepted = false
+                return
               }
-              if (paths.length && root.selectedAlias && !root.sending) root.service.send(root.selectedAlias, paths)
+              drop.accept(Qt.CopyAction)
+              root.stageFiles(paths)
             }
             Rectangle {
               anchors.fill: parent
               radius: Style.cornerRadius
               color: dropArea.containsDrag ? Style.selectedFillFor(root.fg, Commons.Color.accent) : "transparent"
             }
-            RowLayout {
+            Action {
               anchors.fill: parent
-              spacing: Style.space(8)
-              Action {
-                text: strings.t("chooseFiles")
-                iconText: "󰈔"
-                leftAlign: true
-                Layout.fillWidth: true
-                enabled: !!root.selectedAlias && !root.sending
-                onClicked: root.chooseFiles(root.selectedAlias)
-              }
-              Hint {
-                Layout.rightMargin: Style.space(10)
-                text: strings.t("dropFiles")
-                font.pixelSize: Style.font.caption
-                visible: dropArea.width >= Style.space(330)
+              text: strings.t(root.stagedFiles.length ? "cancel" : "chooseFiles")
+              iconText: root.stagedFiles.length ? "" : "󰈔"
+              leftAlign: true
+              enabled: !!root.selectedAlias && !root.sending
+              onClicked: {
+                if (root.stagedFiles.length) { root.stagedFiles = []; root.focusCurrent() }
+                else root.chooseFiles(root.selectedAlias)
               }
             }
           }

@@ -10,7 +10,7 @@
   "sendTo": "Send to",
   "sendClipboard": "Send clipboard",
   "chooseFiles": "Send files…",
-  "dropFiles": "or drop files here",
+  "sendDroppedFiles": { "one": "Send %1 file", "other": "Send %1 files" },
   "retryTarget": "Retry to %1",
   "retryClipboardHint": "Retry sends the current clipboard.",
   "retryFiles": "Retry same files",

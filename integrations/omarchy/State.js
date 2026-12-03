@@ -1,5 +1,24 @@
 .pragma library
 
+// Convert the entire drop or reject it. A mixed local/remote selection must
+// never send only the files that happened to be understood.
+function droppedFilePaths(urls) {
+  if (!urls || !urls.length || urls.length > 16) return []
+  var paths = []
+  for (var i = 0; i < urls.length; i++) {
+    var url = String(urls[i])
+    if (url.indexOf("file:///") !== 0) return []
+    try {
+      var path = decodeURIComponent(url.slice(7))
+      if (path.indexOf("\0") >= 0) return []
+      paths.push(path)
+    } catch (error) {
+      return []
+    }
+  }
+  return paths
+}
+
 function copyObject(value) {
   var out = {}
   for (var key in value || {}) out[key] = value[key]
