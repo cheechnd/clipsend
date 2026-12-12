@@ -369,31 +369,30 @@ import CryptoKit
                 guard safeProtocolID(transferID) else { throw ReceiverError.invalidResponse }
                 var request = URLRequest(url: endpoint.appendingPathComponent("v1/transfers/\(transferID)/items/\(descriptor.id)"), timeoutInterval: 120)
                 request.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
-                let (stream, response) = try await client.session.bytes(for: request, delegate: client)
-                guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-                      http.value(forHTTPHeaderField: "Content-Length").flatMap(Int64.init).map({ $0 == descriptor.size }) ?? true else { stream.task.cancel(); throw ReceiverError.invalidResponse }
                 let privateItemDir = inboxDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-                try FileManager.default.createDirectory(at: privateItemDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
                 let destination = privateItemDir.appendingPathComponent(SafeFilename.sanitize(descriptor.name))
-                guard FileManager.default.createFile(atPath: destination.path, contents: nil, attributes: [.posixPermissions: 0o600]) else { stream.task.cancel(); try? FileManager.default.removeItem(at: privateItemDir); throw ReceiverError.storage }
-                let handle: FileHandle
-                do { handle = try FileHandle(forWritingTo: destination) } catch { try? FileManager.default.removeItem(at: privateItemDir); throw error }
-                defer { try? handle.close() }
-                var hash = SHA256(); var buffer = Data(); buffer.reserveCapacity(64 * 1024); var count: Int64 = 0
                 do {
+                    try FileManager.default.createDirectory(at: privateItemDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+                    guard FileManager.default.createFile(atPath: destination.path, contents: nil, attributes: [.posixPermissions: 0o600]) else {
+                        throw ReceiverError.storage
+                    }
+                    let download = try AttachmentDownload(fingerprint: client.fingerprint, descriptor: descriptor, destination: destination)
+                    defer { download.close() }
+                    let completed = files.reduce(Int64(0)) { $0 + $1.descriptor.size }
+                    let task = download.session.dataTask(with: request)
                     try await withTaskCancellationHandler {
-                      for try await byte in stream {
-                        try Task.checkCancellation(); count += 1
-                        guard count <= descriptor.size else { stream.task.cancel(); throw ReceiverError.invalidResponse }
-                        buffer.append(byte)
-                        if buffer.count >= 64 * 1024 { hash.update(data: buffer); try handle.write(contentsOf: buffer); buffer.removeAll(keepingCapacity: true); receiveProgress = incomingBytes == 0 ? nil : min(1, Double(files.reduce(Int64(0), { $0 + $1.descriptor.size }) + count) / Double(incomingBytes)) }
-                      }
-                    } onCancel: { stream.task.cancel() }
-                    if !buffer.isEmpty { hash.update(data: buffer); try handle.write(contentsOf: buffer) }
-                    try handle.close()
-                } catch { stream.task.cancel(); try? FileManager.default.removeItem(at: privateItemDir); throw error }
-                let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
-                guard count == descriptor.size, digest == descriptor.sha256 else { try? FileManager.default.removeItem(at: privateItemDir); throw ReceiverError.invalidResponse }
+                        task.resume()
+                        for try await count in download.progress.stream {
+                            if incomingBytes > 0 {
+                                receiveProgress = Double(completed + count) / Double(incomingBytes)
+                            }
+                        }
+                        try Task.checkCancellation()
+                    } onCancel: { task.cancel() }
+                } catch {
+                    try? FileManager.default.removeItem(at: privateItemDir)
+                    throw error
+                }
                 files.append(ReceivedAttachment(descriptor: descriptor, fileURL: destination))
             }
             return files
@@ -506,7 +505,7 @@ private final class SecureStore {
     }
 }
 
-private final class PinnedClient: NSObject, URLSessionDelegate, URLSessionTaskDelegate, @unchecked Sendable {
+private class PinnedClient: NSObject, URLSessionDelegate, URLSessionTaskDelegate, @unchecked Sendable {
     let fingerprint: String; private(set) var session: URLSession!
     var uploadProgress: (@Sendable (Int64, Int64) -> Void)?
     init(fingerprint: String) { self.fingerprint = fingerprint; super.init(); session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil) }
@@ -530,4 +529,58 @@ private final class PinnedClient: NSObject, URLSessionDelegate, URLSessionTaskDe
     }
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
     func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64, totalBytesExpectedToSend: Int64) { uploadProgress?(totalBytesSent, totalBytesExpectedToSend) }
+}
+
+// One serial URLSession delegate queue owns the file and hash. Only the latest
+// byte count crosses to the main actor, even when the UI is busy.
+private final class AttachmentDownload: PinnedClient, URLSessionDataDelegate, @unchecked Sendable {
+    let progress = AsyncThrowingStream<Int64, Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
+    private let descriptor: AttachmentDescriptor
+    private let handle: FileHandle
+    private var hasher = SHA256()
+    private var count: Int64 = 0
+    private var failure: Error?
+
+    init(fingerprint: String, descriptor: AttachmentDescriptor, destination: URL) throws {
+        self.descriptor = descriptor
+        self.handle = try FileHandle(forWritingTo: destination)
+        super.init(fingerprint: fingerprint)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+              response.expectedContentLength == -1 || response.expectedContentLength == descriptor.size else {
+            failure = URLError(.badServerResponse)
+            completionHandler(.cancel)
+            return
+        }
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard failure == nil else { return }
+        do {
+            guard Int64(data.count) <= descriptor.size - count else { throw URLError(.dataLengthExceedsMaximum) }
+            try handle.write(contentsOf: data)
+            hasher.update(data: data)
+            count += Int64(data.count)
+            progress.continuation.yield(count)
+        } catch {
+            failure = error
+            dataTask.cancel()
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        do {
+            try handle.close()
+            if let reason = failure ?? error { throw reason }
+            let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+            guard count == descriptor.size, digest == descriptor.sha256 else { throw URLError(.cannotDecodeContentData) }
+            progress.continuation.finish()
+        } catch {
+            progress.continuation.finish(throwing: error)
+        }
+    }
 }
