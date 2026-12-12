@@ -1,0 +1,14 @@
+{
+  "folio": 1,
+  "requires": ["clipsend", "omarchy"],
+  "actions": [
+    {
+      "id": "send",
+      "label": "ClipSend…",
+      "menu": "share",
+      "files": true,
+      "command": ["./send"],
+      "busy": "Sending with ClipSend…"
+    }
+  ]
+}

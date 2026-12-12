@@ -39,8 +39,9 @@ notification opens ClipSend to retrieve it. Each send and notification targets o
 the named paired device. Notification service failure does not
 prevent opening the app manually while the send is pending.
 
-On Omarchy, [Flea’s Actions menu](integrations/flea/README.md) can send selected
-files straight to a paired device.
+On Omarchy, right-click files and choose **Share → ClipSend…** in
+[Folio](integrations/folio/README.md) or **Actions → Send with ClipSend** in
+[Flea](integrations/flea/README.md), then select a paired device.
 
 ## Optional desktop panel
 

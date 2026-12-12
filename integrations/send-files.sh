@@ -33,6 +33,12 @@ fi
 if target=$(omarchy menu select 'Send to' "${options[@]}"); then
     for alias in "${aliases[@]}"; do
         if [[ $target == "$alias" ]]; then
+            if [[ -n ${FOLIO_PLUGIN_DIR:-} ]]; then
+                # Folio reads JSON on stdout and shows stderr on failure.
+                clipsend send "$alias" -- "$@" >/dev/null
+                echo '{"notice":"Sent."}'
+                exit 0
+            fi
             exec clipsend send "$alias" -- "$@"
         fi
     done
