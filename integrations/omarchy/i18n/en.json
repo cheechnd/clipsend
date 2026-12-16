@@ -20,6 +20,7 @@
   "emptyInboxOff": "Turn on receiving to get text, images, and files here.",
   "clear": "Clear",
   "copyText": "Copy text",
+  "copied": "Copied",
   "showAll": "Show all",
   "showLess": "Show less",
   "imageSize": "Image · %1",

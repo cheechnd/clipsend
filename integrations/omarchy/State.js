@@ -110,7 +110,7 @@ function reduce(state, event) {
       next.notice = "Cleared"
       next.effects = ["inbox"]
     } else if (next.action === "copy") {
-      next.notice = "Copied"
+      next.notice = ""
     } else if (next.action === "open") {
       next.notice = "Opened"
     } else if (next.action === "save") {

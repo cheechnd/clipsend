@@ -22,6 +22,9 @@ Item {
   property string pairRequest: ""
   property bool pairCancelling: false
   property var requestActions: ({})
+  property var pendingCopy: null
+  property var copiedItem: null
+  Timer { id: copyTimer; interval: 3000; onTriggered: root.copiedItem = null }
   property string selectedAlias: ""
   property var devices: []
   property var rawInbox: []
@@ -96,6 +99,11 @@ Item {
     var actions = Object.assign({}, requestActions)
     actions[id] = command
     requestActions = actions
+    if (command === "copy") {
+      copyTimer.stop()
+      copiedItem = null
+      pendingCopy = { id: id, transferId: fields.transferId, itemId: fields.itemId || "" }
+    }
     uiProcess.write(JSON.stringify(message) + "\n")
     return id
   }
@@ -169,6 +177,13 @@ Item {
       pairing: pairing, approval: approval
     }, event)
     requestActions = next.requestActions || requestActions
+    if (pendingCopy && pendingCopy.id === event.id && next.action === "copy") {
+      if (event.type === "result") {
+        copiedItem = pendingCopy
+        copyTimer.restart()
+      }
+      pendingCopy = null
+    }
     activeRequest = next.activeRequest || ""
     activePayload = next.activePayload || null
     failedSend = next.failedSend || null
@@ -212,6 +227,9 @@ Item {
       root.pairing = null
       root.approval = null
       root.requestActions = ({})
+      root.pendingCopy = null
+      root.copiedItem = null
+      copyTimer.stop()
       if (root.restartRequested) {
         root.restartRequested = false
         root.start(root.desiredExecutable)

@@ -104,6 +104,24 @@ FocusScope {
     Accessible.onPressAction: if (enabled) clicked()
     onActiveFocusChanged: if (activeFocus) root.keepVisible(this)
   }
+  component CopyAction: Action {
+    id: copyButton
+    required property string transferId
+    property string itemId: ""
+    readonly property var lastCopy: root.service ? root.service.copiedItem : null
+    readonly property bool confirmed: !!lastCopy && lastCopy.transferId === transferId && lastCopy.itemId === itemId
+    readonly property string label: strings.t(itemId ? "copyImage" : "copyText")
+    text: confirmed ? strings.t("copied") : label
+    iconText: confirmed ? "✓" : "󰆏"
+    selected: confirmed
+    bordered: true
+    enabled: !root.pending("copy")
+    Accessible.name: confirmed ? label + ", " + text : label
+    // Reserve both labels so adjacent actions stay put after a copy.
+    FontMetrics { id: metrics; font.family: copyButton.fontFamily; font.pixelSize: copyButton.fontSize }
+    width: implicitWidth + Math.max(0, metrics.advanceWidth(confirmed ? label : strings.t("copied")) - metrics.advanceWidth(text))
+    onClicked: root.request("copy", { transferId: transferId, itemId: itemId })
+  }
   component Hint: Label { color: root.muted; font.pixelSize: Style.font.bodySmall }
   component Rule: PanelSeparator { foreground: root.fg }
   component Section: PanelSectionHeader { foreground: root.fg }
@@ -396,7 +414,7 @@ FocusScope {
               visible: !!transfer.modelData.text
               width: parent.width
               spacing: Style.space(6)
-              Action { text: strings.t("copyText"); iconText: "󰆏"; bordered: true; enabled: !root.pending("copy"); onClicked: root.request("copy", { transferId: transfer.modelData.transferId }) }
+              CopyAction { transferId: transfer.modelData.transferId }
               Action { visible: receivedText.truncated || transfer.expanded; text: transfer.expanded ? strings.t("showLess") : strings.t("showAll"); onClicked: transfer.expanded = !transfer.expanded }
             }
             Repeater {
@@ -418,7 +436,7 @@ FocusScope {
                   Flow {
                     width: parent.width
                     spacing: Style.space(6)
-                    Action { visible: attachment.copyable; text: strings.t("copyImage"); iconText: "󰆏"; bordered: true; enabled: !root.pending("copy"); onClicked: root.request("copy", { transferId: transfer.modelData.transferId, itemId: attachment.modelData.id }) }
+                    CopyAction { visible: attachment.copyable; transferId: transfer.modelData.transferId; itemId: attachment.modelData.id }
                     Action { text: strings.t("open"); iconText: "󰏌"; bordered: true; enabled: !root.pending("open"); onClicked: root.request("open", { transferId: transfer.modelData.transferId, itemId: attachment.modelData.id }) }
                     Action { text: strings.t("save"); iconText: "󰇚"; bordered: true; enabled: !root.pending("save"); onClicked: root.saveAttachment(transfer.modelData.transferId, attachment.modelData.id) }
                   }

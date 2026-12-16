@@ -34,6 +34,7 @@ Window {
     property string notice: "Connected"
     property string noticeKind: "info"
     property string noticeAction: ""
+    readonly property var copiedItem: undoService.copiedItem
     property var calls: []
     property var pendingClears: []
     property var clearedItems: []
@@ -110,6 +111,7 @@ Window {
       if (name === "narrow-send") { panel.confirmRestart = false; panel.showTab("send") }
       if (name === "light") { Style.styleOverrides = ({}); Commons.Color.accent = "#235bab"; Commons.Color.popups.background = "#fafafa"; Commons.Color.popups.text = "#202020"; Commons.Color.foreground = "#202020"; panel.showTab("send"); fixture.notice = "Sent"; fixture.noticeKind = "success" }
       if (name === "drop") {
+        window.assert(undoService.copiedItem === null, "Copy feedback expires")
         fixture.notice = ""
         fixture.selectedAlias = "iPad"
         fixture.devices = [{alias: "iPad"}]
@@ -166,8 +168,17 @@ Window {
       }
       if (name === "inbox") {
         var copy = window.findText(panel, "Copy image")
+        var copyText = window.findText(panel, "Copy text")
         copy.clicked()
         window.assert(fixture.calls[2].fields.itemId === "photo", "Image copy addresses the attachment")
+        undoService.requestActions = { c1: "copy", c2: "copy" }
+        undoService.pendingCopy = { id: "c1", transferId: "mixed", itemId: "photo" }
+        undoService.receiveLine(JSON.stringify({version:1, type:"result", id:"c1"}))
+        window.assert(copy.selected && copy.text === "Copied" && !copyText.selected && !undoService.notice, "Only the copied attachment shows success")
+        undoService.pendingCopy = { id: "c2", transferId: "mixed", itemId: "" }
+        undoService.receiveLine(JSON.stringify({version:1, type:"result", id:"c2"}))
+        window.assert(!copy.selected && copyText.selected && copyText.text === "Copied", "Feedback moves to the copied text")
+        window.assert(window.findText(panel, "Copy text").transferId === "text", "Other text retains its copy action")
         var show = window.findText(panel, "Show all")
         show.clicked()
         window.assert(window.findText(panel, "Show less") !== null, "Long text expands")
