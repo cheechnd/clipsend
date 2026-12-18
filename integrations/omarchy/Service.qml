@@ -58,6 +58,8 @@ Item {
   property bool receiving: false
   property string receiveEndpoint: ""
 
+  function openLink(link) { return Qt.openUrlExternally(link) }
+
   function setNotice(message, kind, action) {
     noticeKind = kind || "info"
     noticeAction = action || ""

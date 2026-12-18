@@ -64,6 +64,8 @@
   "receivingOff": "Receiving off",
   "refresh": "Refresh",
   "open": "Open",
+  "openLink": "Open link",
+  "openLinkFailed": "Couldn’t open the link. Copy it into your browser.",
   "undo": "Undo",
   "itemsCleared": "Cleared",
   "error.open": "Couldn’t open: %1",

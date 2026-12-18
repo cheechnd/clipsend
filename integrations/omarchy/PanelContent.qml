@@ -415,6 +415,14 @@ FocusScope {
               width: parent.width
               spacing: Style.space(6)
               CopyAction { transferId: transfer.modelData.transferId }
+              Action {
+                readonly property string link: UiState.webLink(receivedText.text)
+                visible: link !== ""
+                text: strings.t("openLink")
+                iconText: "󰏌"
+                bordered: true
+                onClicked: if (link && !root.service.openLink(link)) root.service.setNotice(strings.t("openLinkFailed"), "error")
+              }
               Action { visible: receivedText.truncated || transfer.expanded; text: transfer.expanded ? strings.t("showLess") : strings.t("showAll"); onClicked: transfer.expanded = !transfer.expanded }
             }
             Repeater {

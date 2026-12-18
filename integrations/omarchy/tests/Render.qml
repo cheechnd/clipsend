@@ -14,7 +14,7 @@ Window {
   color: Commons.Color.popups.background
   TestCase { id: input; name: "PanelInteraction"; when: false }
   property int step: 0
-  property var frames: ["send", "chooser", "inbox", "clear", "undo", "devices", "empty", "busy", "retry", "retry-files", "pairing", "approval", "narrow", "narrow-send", "light", "drop"]
+  property var frames: ["send", "chooser", "inbox", "clear", "undo", "devices", "empty", "busy", "retry", "retry-files", "pairing", "approval", "narrow", "narrow-send", "light", "drop", "link"]
   property int dismissals: 0
   QtObject { id: fakeShell; property string summoned: ""; function summon(id, payload) { summoned = id; return true } }
   Plugin.Service { id: undoService; shell: fakeShell }
@@ -36,6 +36,8 @@ Window {
     property string noticeAction: ""
     readonly property var copiedItem: undoService.copiedItem
     property var calls: []
+    property string openedLink: ""
+    function openLink(link) { openedLink = link; return true }
     property var pendingClears: []
     property var clearedItems: []
     function clearItem(id) { pendingClears = pendingClears.concat([id]); clearedItems = clearedItems.concat(inbox.filter(function(x) { return x.transferId === id })); inbox = inbox.filter(function(x) { return x.transferId !== id }) }
@@ -117,6 +119,12 @@ Window {
         fixture.devices = [{alias: "iPad"}]
         panel.stageFiles(["/tmp/A file.png", "/tmp/雪.mov"])
       }
+      if (name === "link") {
+        window.width = 390
+        fixture.receiving = true
+        fixture.inbox = [{transferId: "link", alias: "iPhone", text: "https://example.test/a%20b?q=1&x=2#part"}]
+        panel.showTab("receive")
+      }
       capture.name = name
       capture.start()
       window.step++
@@ -128,6 +136,13 @@ Window {
     interval: 120
     onTriggered: {
       window.checkText(panel)
+      if (name === "link") {
+        var openLink = window.findText(panel, "Open link")
+        window.assert(openLink.visible && window.findText(panel, "Copy text").visible, "Web links offer both actions")
+        window.assert(fixture.openedLink === "", "Receiving a link does not open it")
+        input.mouseClick(openLink)
+        window.assert(fixture.openedLink === fixture.inbox[0].text, "Open link sends the full address to the browser")
+      }
       if (name === "drop") {
         var stagedSend = window.find(panel, "sendClipboard")
         var beforeDropSend = fixture.calls.length
@@ -167,6 +182,7 @@ Window {
         panel.focusCurrent()
       }
       if (name === "inbox") {
+        window.assert(!window.findText(panel, "Open link").visible, "Ordinary text has no Open link action")
         var copy = window.findText(panel, "Copy image")
         var copyText = window.findText(panel, "Copy text")
         copy.clicked()

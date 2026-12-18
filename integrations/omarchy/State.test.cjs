@@ -4,8 +4,15 @@ const vm = require('node:vm');
 const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, 'State.js'), 'utf8').replace(/^\.pragma library\s*/, '');
-const context = {};
+const context = { URL };
 vm.runInNewContext(source, context, { filename: 'State.js' });
+for (const link of ['https://example.test', 'HTTP://host.local:4310/a%20b?q=雪&n=2#part', 'http://[::1]:8080/'])
+  assert.equal(context.webLink('  ' + link + '\n'), link);
+for (const text of [null, '', 'www.example.test', 'https:///missing', 'https://host:99999',
+  'https://user:pass@host', 'https://host/a b', 'https://host\\other', 'https://host\nhttps://other',
+  'See https://host', 'file:///etc/passwd', 'javascript:alert(1)', 'mailto:a@example.test'])
+  assert.equal(context.webLink(text), '');
+
 const reduce = context.reduce;
 const json = value => JSON.parse(JSON.stringify(value));
 const droppedFilePaths = urls => json(context.droppedFilePaths(urls));

@@ -1,5 +1,17 @@
 .pragma library
 
+// Only a standalone web address gets an action. Keep the original text for Copy.
+function webLink(text) {
+  var value = String(text || "").trim()
+  if (!/^https?:\/\/[^/?#]/i.test(value) || /[\s\x00-\x1f\x7f\\<>"]/.test(value)) return ""
+  try {
+    var url = new URL(value)
+    return url.hostname && !url.username && !url.password ? value : ""
+  } catch (error) {
+    return ""
+  }
+}
+
 // Convert the entire drop or reject it. A mixed local/remote selection must
 // never send only the files that happened to be understood.
 function droppedFilePaths(urls) {
