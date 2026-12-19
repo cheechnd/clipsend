@@ -18,9 +18,17 @@ clipsend iphone --text "https://example.com"
 clipsend send ipad --text "Meet downstairs"
 printf 'A link or some text' | clipsend send ipad --stdin
 clipsend ipad "$PWD/photo.png" "$PWD/document.pdf"
+clipsend iphone --dry-run
+clipsend send ipad --dry-run "trip photo.png" notes.pdf
 ```
 
-The computer and device must be on the same local IPv4 network. Keep the computer
+Use `--dry-run` after the device and before any files to preview a send locally.
+It shows the paired alias, up to 80 characters of text and the full character
+count, or file names, byte sizes, image dimensions when available, and the batch
+total. Clipboard, `--stdin`, and `--text` inputs work as usual. The preview
+doesn’t change the clipboard, contact the device, or send a notification.
+
+For delivery, the computer and device must be on the same local IPv4 network. Keep the computer
 awake and the command running until the device confirms receipt. Text is UTF-8,
 up to 64,000 bytes. A send can contain up to 16 files, with a 128 MiB limit per
 file and 256 MiB per batch. Relative file paths resolve from your current directory. With no file

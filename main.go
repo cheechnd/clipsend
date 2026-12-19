@@ -111,7 +111,11 @@ func resolveDevice(devices []direct.Device, alias string) (direct.Device, error)
 			return d, nil
 		}
 	}
-	return direct.Device{}, fmt.Errorf("%s is not paired; run clipsend pair %s", safeLabel(alias), safeLabel(alias))
+	return direct.Device{}, unpairedError(alias)
+}
+
+func unpairedError(alias string) error {
+	return fmt.Errorf("%s is not paired; run clipsend pair %s", safeLabel(alias), safeLabel(alias))
 }
 func readAnswer(ctx context.Context, in io.Reader) (string, error) {
 	type result struct {
@@ -254,6 +258,7 @@ func pairDevice(ctx context.Context, dir, alias string, options pairOptions, in 
 }
 
 type sendOptions struct {
+	DryRun  bool
 	Host    string
 	Port    int
 	Stdin   bool
@@ -299,18 +304,15 @@ func sendTransfer(ctx context.Context, dir, alias string, options sendOptions, p
 		}
 		providedText = string(b)
 	}
-	if *stdin || options.TextSet {
+	alias, aliasErr := canonicalDeviceAlias(dir, alias)
+	if !options.DryRun {
+		// The panel can start a delivery as soon as it receives this request.
 		used, e := sendViaUI(ctx, dir, uiRequest{ID: fmt.Sprintf("cli-send-%d", time.Now().UnixNano()), Command: "send", Alias: alias, Text: providedText, Files: files}, out)
 		if used {
 			return e
 		}
 	}
-	if !*stdin && !options.TextSet {
-		used, e := sendViaUI(ctx, dir, uiRequest{ID: fmt.Sprintf("cli-send-%d", time.Now().UnixNano()), Command: "send", Alias: alias, Files: files}, out)
-		if used {
-			return e
-		}
-	}
+	clipboardImage := false
 	var text string
 	var err error
 	if len(files) > 0 {
@@ -323,6 +325,7 @@ func sendTransfer(ctx context.Context, dir, alias string, options sendOptions, p
 		if err != nil {
 			imagePath, imageErr := readClipboardPNG(ctx)
 			if imageErr == nil {
+				clipboardImage = true
 				files = []string{imagePath}
 				defer os.Remove(imagePath)
 				err = nil
@@ -334,6 +337,17 @@ func sendTransfer(ctx context.Context, dir, alias string, options sendOptions, p
 	}
 	if _, e := os.Stat(dir); errors.Is(e, os.ErrNotExist) {
 		return fmt.Errorf("no paired devices; run clipsend pair %s", safeLabel(alias))
+	}
+	if options.DryRun {
+		if aliasErr != nil {
+			return aliasErr
+		}
+		if *host != "" {
+			if _, err := selectLAN(*host); err != nil {
+				return err
+			}
+		}
+		return previewSend(out, alias, text, files, clipboardImage)
 	}
 	store, err := direct.OpenStore(dir)
 	if err != nil {

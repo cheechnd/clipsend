@@ -352,6 +352,50 @@ type Session struct {
 	once                                 sync.Once
 }
 
+// ValidatePayload checks the text and attachment count before opening files.
+func ValidatePayload(text string, paths []string) error {
+	if text != "" && (len([]byte(text)) > MaxTextBytes || !utf8.ValidString(text)) {
+		return errors.New("text must be UTF-8 up to 64000 bytes")
+	}
+	if len(paths) > MaxItems || (text == "" && len(paths) == 0) {
+		return errors.New("transfer requires text or up to 16 attachments")
+	}
+	return nil
+}
+
+// WalkAttachments checks file safety and size limits on the same descriptors
+// used by visit. Each file is closed when visit returns.
+func WalkAttachments(paths []string, visit func(*os.File, Attachment) error) error {
+	var aggregate int64
+	for _, p := range paths {
+		fd, e := syscall.Open(p, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+		if e != nil {
+			return errors.New("attachment could not be safely opened")
+		}
+		f := os.NewFile(uintptr(fd), p)
+		st, e := f.Stat()
+		if e != nil || !st.Mode().IsRegular() || st.Size() > MaxItemBytes {
+			f.Close()
+			return errors.New("attachment must be a regular file no larger than 128 MiB")
+		}
+		aggregate += st.Size()
+		if aggregate > MaxTransferBytes {
+			f.Close()
+			return errors.New("attachments exceed 256 MiB")
+		}
+		mimeType := mime.TypeByExtension(filepath.Ext(p))
+		if mimeType == "" {
+			mimeType = "application/octet-stream"
+		}
+		err := visit(f, Attachment{Name: safeFilename(filepath.Base(p)), MIME: mimeType, Size: st.Size()})
+		f.Close()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func ListenSession(s *Store, c SessionConfig) (*Session, error) {
 	if c.TTL <= 0 {
 		c.TTL = TransferTTL
@@ -359,14 +403,10 @@ func ListenSession(s *Store, c SessionConfig) (*Session, error) {
 	if c.TTL > TransferTTL {
 		c.TTL = TransferTTL
 	}
-	if c.Text != "" && (len([]byte(c.Text)) > MaxTextBytes || !utf8.ValidString(c.Text)) {
-		return nil, errors.New("text must be UTF-8 up to 64000 bytes")
-	}
-	if len(c.Files) > MaxItems || (c.Text == "" && len(c.Files) == 0) {
-		return nil, errors.New("transfer requires text or up to 16 attachments")
+	if err := ValidatePayload(c.Text, c.Files); err != nil {
+		return nil, err
 	}
 	var files []sessionFile
-	var aggregate int64
 	tempDir, e := os.MkdirTemp("", "clipsend-outgoing-")
 	if e != nil {
 		return nil, e
@@ -381,48 +421,31 @@ func ListenSession(s *Store, c SessionConfig) (*Session, error) {
 			_ = os.RemoveAll(tempDir)
 		}
 	}()
-	for _, p := range c.Files {
-		fd, e := syscall.Open(p, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-		if e != nil {
-			return nil, errors.New("attachment could not be safely opened")
-		}
-		f := os.NewFile(uintptr(fd), p)
-		st, e := f.Stat()
-		if e != nil || !st.Mode().IsRegular() || st.Size() > MaxItemBytes {
-			f.Close()
-			return nil, errors.New("attachment must be a regular file no larger than 128 MiB")
-		}
+	e = WalkAttachments(c.Files, func(f *os.File, a Attachment) error {
 		h := sha256.New()
 		id, e := randomToken(12)
 		if e != nil {
-			f.Close()
-			return nil, e
+			return e
 		}
 		dst := filepath.Join(tempDir, id)
 		snap, e := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if e != nil {
-			f.Close()
-			return nil, e
+			return e
 		}
 		n, e := io.Copy(io.MultiWriter(h, snap), io.LimitReader(f, MaxItemBytes+1))
 		ce := snap.Close()
 		if e == nil {
 			e = ce
 		}
-		if e != nil || n != st.Size() {
-			f.Close()
-			return nil, errors.New("attachment changed or could not be snapshotted")
+		if e != nil || n != a.Size {
+			return errors.New("attachment changed or could not be snapshotted")
 		}
-		f.Close()
-		aggregate += st.Size()
-		if aggregate > MaxTransferBytes {
-			return nil, errors.New("attachments exceed 256 MiB")
-		}
-		mimeType := mime.TypeByExtension(filepath.Ext(p))
-		if mimeType == "" {
-			mimeType = "application/octet-stream"
-		}
-		files = append(files, sessionFile{Attachment: Attachment{ID: id, Name: safeFilename(filepath.Base(p)), MIME: mimeType, Size: st.Size(), SHA256: hex.EncodeToString(h.Sum(nil))}, path: dst})
+		a.ID, a.SHA256 = id, hex.EncodeToString(h.Sum(nil))
+		files = append(files, sessionFile{Attachment: a, path: dst})
+		return nil
+	})
+	if e != nil {
+		return nil, e
 	}
 	if _, ok := s.Device(c.DeviceID); !ok {
 		return nil, errors.New("unknown recipient")
