@@ -258,18 +258,29 @@ func pairDevice(ctx context.Context, dir, alias string, options pairOptions, in 
 }
 
 type sendOptions struct {
-	DryRun  bool
-	Host    string
-	Port    int
-	Stdin   bool
-	Text    string
-	TextSet bool
+	Screenshot bool
+	DryRun     bool
+	Host       string
+	Port       int
+	Stdin      bool
+	Text       string
+	TextSet    bool
 }
 
 func sendTransfer(ctx context.Context, dir, alias string, options sendOptions, paths []string, in io.Reader, out, errOut io.Writer) error {
 	host, listenPort, stdin := &options.Host, &options.Port, &options.Stdin
 	if *listenPort < 1 || *listenPort > 65535 {
 		return errors.New("port must be between 1 and 65535")
+	}
+	if options.Screenshot {
+		if len(paths) != 0 {
+			return errors.New("--screenshot cannot be combined with attachment paths")
+		}
+		path, err := latestScreenshot(time.Now())
+		if err != nil {
+			return err
+		}
+		paths = []string{path}
 	}
 	if options.TextSet {
 		if options.Stdin {

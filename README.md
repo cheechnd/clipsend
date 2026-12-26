@@ -18,9 +18,19 @@ clipsend iphone --text "https://example.com"
 clipsend send ipad --text "Meet downstairs"
 printf 'A link or some text' | clipsend send ipad --stdin
 clipsend ipad "$PWD/photo.png" "$PWD/document.pdf"
+clipsend iphone --screenshot
+clipsend send ipad --screenshot
+clipsend iphone --screenshot --dry-run
 clipsend iphone --dry-run
 clipsend send ipad --dry-run "trip photo.png" notes.pdf
 ```
+
+`--screenshot` sends the most recently modified Omarchy screenshot from
+`Screenshots` in your XDG Pictures directory (default `~/Pictures/Screenshots`).
+It sends the original PNG with its filename intact and leaves the clipboard
+alone. If the latest screenshot is unreadable or over five minutes old, take
+a new one or pass a file path explicitly. Use `--screenshot` on its own
+without `--text`, `--stdin`, or file paths.
 
 Use `--dry-run` after the device and before any files to preview a send locally.
 It shows the paired alias, up to 80 characters of text and the full character
@@ -32,7 +42,7 @@ For delivery, the computer and device must be on the same local IPv4 network. Ke
 awake and the command running until the device confirms receipt. Text is UTF-8,
 up to 64,000 bytes. A send can contain up to 16 files, with a 128 MiB limit per
 file and 256 MiB per batch. Relative file paths resolve from your current directory. With no file
-arguments or explicit text input, the command reads clipboard text or a PNG image
+arguments, screenshot, or explicit text input, the command reads clipboard text or a PNG image
 on demand. `--text` sends its argument exactly as supplied, including whitespace,
 Unicode, and newlines, without reading or changing the clipboard. It uses the same
 64,000-byte UTF-8 text limit and validation as other text sends. It cannot be

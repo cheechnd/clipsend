@@ -69,7 +69,7 @@ func newRootCommand() *cobra.Command {
 	var sendOpts sendOptions
 	send := &cobra.Command{
 		Use: "send <alias> [flags] [files...]", Short: "Send text, the clipboard, stdin, or files to a paired device",
-		Args:              usageArgs(1, -1, "clipsend send <alias> [--dry-run] [--host IP] [--port PORT] [--stdin | --text TEXT]"),
+		Args:              usageArgs(1, -1, "clipsend send <alias> [--dry-run] [--host IP] [--port PORT] [--stdin | --text TEXT | --screenshot]"),
 		ValidArgsFunction: completeSend,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			sendOpts.TextSet = cmd.Flags().Changed("text")
@@ -202,10 +202,11 @@ func addNetworkFlags(flags *pflag.FlagSet, host *string, port *int) {
 }
 func addSendFlags(cmd *cobra.Command, options *sendOptions) {
 	addNetworkFlags(cmd.Flags(), &options.Host, &options.Port)
+	cmd.Flags().BoolVar(&options.Screenshot, "screenshot", false, "send the latest Omarchy screenshot (at most 5 minutes old)")
 	cmd.Flags().BoolVar(&options.DryRun, "dry-run", false, "preview the destination and payload without sending")
 	cmd.Flags().BoolVar(&options.Stdin, "stdin", false, "read text from standard input instead of clipboard")
 	cmd.Flags().StringVar(&options.Text, "text", "", "send this text instead of reading the clipboard")
-	cmd.MarkFlagsMutuallyExclusive("text", "stdin")
+	cmd.MarkFlagsMutuallyExclusive("text", "stdin", "screenshot")
 	_ = cmd.RegisterFlagCompletionFunc("text", cobra.NoFileCompletions)
 	noNetworkFlagCompletions(cmd)
 }
