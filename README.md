@@ -139,6 +139,13 @@ The CLI never changes firewall rules itself. It listens while pairing, sending,
 or while panel receiving is enabled; no router port forwarding is needed. Push notifications use outbound
 HTTPS to Apple or your configured relay.
 
+## Version
+
+Run `clipsend --version` or `clipsend -V` to print the build version and,
+when available, the first seven characters of the Git commit. For example,
+`clipsend 1.2.0 (a3f8c21)`. Builds without Git metadata print just the name
+and version. Neither command needs Git or a paired device.
+
 ## Shell completion
 
 ClipSend uses Cobra for commands, options, help, and generated shell completion:

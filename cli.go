@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"runtime/debug"
 	"strings"
 
 	"clipsend/internal/direct"
@@ -41,17 +42,41 @@ func executeCLI(ctx context.Context, args []string, in io.Reader, out, errOut io
 	return err
 }
 
+func buildVersion(info *debug.BuildInfo) string {
+	if info == nil {
+		return version
+	}
+	var vcs, revision string
+	for _, setting := range info.Settings {
+		switch setting.Key {
+		case "vcs":
+			vcs = setting.Value
+		case "vcs.revision":
+			revision = setting.Value
+		}
+	}
+	if vcs == "git" && len(revision) >= 7 {
+		return version + " (" + revision[:7] + ")"
+	}
+	return version
+}
+
 func newRootCommand() *cobra.Command {
+	info, _ := debug.ReadBuildInfo()
 	root := &cobra.Command{
 		Use:           "clipsend <alias> [flags] [files...]",
 		Short:         "Send text, images, and files to paired devices",
 		Long:          "ClipSend — send text, images, and files to your paired iPhone or iPad.\n\nScan the pairing QR code in the ClipSend mobile app, then approve the device here.\nSends expire after two minutes. Both devices must be on the same LAN and this\ncomputer must remain awake. Options go after the device and before the first file.",
-		Version:       version,
+		Version:       buildVersion(info),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          cobra.ArbitraryArgs, // An unknown root word is the shorthand send alias.
 	}
 	root.SetVersionTemplate("clipsend {{.Version}}\n")
+	showVersion := root.Flags().BoolP("version", "V", false, "show the version and Git commit when available")
+	// Keep Cobra's previous lowercase shorthand bound to the same flag value.
+	root.Flags().BoolVarP(showVersion, "legacy-version", "v", false, "")
+	_ = root.Flags().MarkHidden("legacy-version")
 	root.Flags().Bool("list", false, "list paired devices (same as devices)")
 	var quick sendOptions
 	addSendFlags(root, &quick)

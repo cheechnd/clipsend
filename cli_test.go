@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -297,6 +298,41 @@ func cliProcess(t *testing.T, args ...string) (string, string, int) {
 	}
 	return out.String(), stderr.String(), code
 }
+func TestBuildVersion(t *testing.T) {
+	for _, tc := range []struct {
+		vcs, revision, want string
+	}{
+		{"git", "a3f8c2190abcdef", version + " (a3f8c21)"},
+		{"git", "", version},
+		{"hg", "a3f8c2190abcdef", version},
+	} {
+		info := &debug.BuildInfo{Settings: []debug.BuildSetting{
+			{Key: "vcs.revision", Value: tc.revision}, {Key: "vcs", Value: tc.vcs},
+		}}
+		if got := buildVersion(info); got != tc.want {
+			t.Errorf("buildVersion(%q, %q) = %q, want %q", tc.vcs, tc.revision, got, tc.want)
+		}
+	}
+	if got := buildVersion(nil); got != version {
+		t.Errorf("missing build info: got %q", got)
+	}
+}
+
+func TestVersionFlags(t *testing.T) {
+	guardTextClipboard(t)
+	t.Setenv("HOME", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	info, _ := debug.ReadBuildInfo()
+	want := "clipsend " + buildVersion(info) + "\n"
+	for _, flag := range []string{"--version", "-V", "-v"} {
+		var out, stderr bytes.Buffer
+		err := run(context.Background(), []string{flag}, forbiddenInput{}, &out, &stderr)
+		if err != nil || out.String() != want || stderr.Len() != 0 {
+			t.Errorf("%s: out=%q stderr=%q err=%v", flag, &out, &stderr, err)
+		}
+	}
+}
+
 func TestCLIHelpAndExitCodes(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	for _, test := range []struct {
@@ -304,7 +340,8 @@ func TestCLIHelpAndExitCodes(t *testing.T) {
 		code  int
 		match string
 	}{
-		{nil, 0, "Usage:"}, {[]string{"--help"}, 0, "Available Commands:"}, {[]string{"--version"}, 0, "clipsend dev"},
+		{nil, 0, "Usage:"}, {[]string{"--help"}, 0, "Available Commands:"}, {[]string{"--version"}, 0, "clipsend " + version},
+		{[]string{"-V"}, 0, "clipsend " + version}, {[]string{"--help"}, 0, "-V, --version"},
 		{[]string{"send", "--help"}, 0, "--stdin"}, {[]string{"pair", "--help"}, 0, "--qr"},
 		{[]string{"ipad", "--help"}, 1, "Usage:"}, {[]string{"send", "ipad", "--help"}, 1, "Usage:"}, {[]string{"pair", "ipad", "-h"}, 1, "Usage:"},
 		{[]string{"send"}, 1, "usage: clipsend send"}, {[]string{"ipad", "--port=bad"}, 1, "invalid argument"},
