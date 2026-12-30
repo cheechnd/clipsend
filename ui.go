@@ -9,9 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"image"
-	_ "image/jpeg"
-	"image/png"
 	"io"
 	"net"
 	"net/http"
@@ -28,7 +25,6 @@ import (
 
 	"clipsend/internal/direct"
 	"clipsend/internal/relay"
-	"github.com/disintegration/imaging"
 	"github.com/grandcat/zeroconf"
 	"github.com/skip2/go-qrcode"
 )
@@ -684,6 +680,8 @@ var execCommandContext = func(ctx context.Context, name string, args ...string) 
 }
 
 func receiveHandler(store *direct.Store, inbox *direct.Inbox, events *uiWriter) http.Handler {
+	// Keep a slow image conversion from overwriting a newer delivery.
+	var completeMu sync.Mutex
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.URL.Path == "/v1/incoming" && r.Method == "POST" {
@@ -744,14 +742,20 @@ func receiveHandler(store *direct.Store, inbox *direct.Inbox, events *uiWriter) 
 			return
 		}
 		if len(parts) == 4 && parts[3] == "complete" && r.Method == "POST" {
+			completeMu.Lock()
+			defer completeMu.Unlock()
 			if e := inbox.Complete(id); e != nil {
 				http.Error(w, "incomplete transfer", 409)
 				return
 			}
 			for _, x := range inbox.Items() {
 				if x.ID == id {
-					d, _ := store.Device(dev.ID)
-					events.emit("incoming", "incoming", map[string]any{"transferId": id, "alias": safeLabel(d.Alias), "text": x.Text, "attachments": inboxAttachments(inbox, x)})
+					// Completion is final. Clipboard availability only affects local feedback.
+					status := copyReceived(inbox, x)
+					events.emit("incoming", "incoming", map[string]any{
+						"transferId": id, "alias": safeLabel(dev.Alias), "text": x.Text,
+						"attachments": inboxAttachments(inbox, x), "clipboard": status,
+					})
 					break
 				}
 			}
@@ -1147,80 +1151,6 @@ func inboxPreviewType(data []byte) (string, string) {
 		return "text/plain", ".txt"
 	}
 	return "", ""
-}
-
-func copyInbox(b *direct.Inbox, transfer, item string) error {
-	for _, x := range b.Items() {
-		if x.ID == transfer {
-			if x.Text != "" && item == "" {
-				copyCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-				defer cancel()
-				cmd := exec.CommandContext(copyCtx, "wl-copy", "--type", "text/plain;charset=utf-8")
-				cmd.Stdin = strings.NewReader(x.Text)
-				return cmd.Run()
-			}
-			if len(x.Attachments) != 1 || x.Attachments[0].ID != item {
-				return errors.New("select a single supported image")
-			}
-			return copyInboxItem(b, transfer, item)
-		}
-	}
-	return os.ErrNotExist
-}
-func copyInboxItem(b *direct.Inbox, transfer, item string) error {
-	p, e := b.File(transfer, item)
-	if e != nil {
-		return e
-	}
-	f, e := os.Open(p)
-	if e != nil {
-		return e
-	}
-	defer f.Close()
-	st, e := f.Stat()
-	if e != nil || st.Size() > direct.MaxItemBytes {
-		return errors.New("invalid image")
-	}
-	data, e := io.ReadAll(io.LimitReader(f, direct.MaxItemBytes+1))
-	if e != nil {
-		return e
-	}
-	data, e = imageClipboardPNG(data)
-	if e != nil {
-		return e
-	}
-	copyCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(copyCtx, "wl-copy", "--type", "image/png")
-	cmd.Stdin = bytes.NewReader(data)
-	return cmd.Run()
-}
-
-// PNG is the interoperable clipboard representation, including for Codex's
-// Wayland image reader. Keep the inbox original unchanged for explicit Save.
-func imageClipboardPNG(data []byte) ([]byte, error) {
-	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || cfg.Width < 1 || cfg.Height < 1 || int64(cfg.Width)*int64(cfg.Height) > 100_000_000 {
-		return nil, errors.New("image is not safely decodable")
-	}
-	switch format {
-	case "png":
-		return data, nil
-	case "jpeg":
-		// Bake the phone camera's EXIF orientation into pixels before losing metadata.
-		decoded, err := imaging.Decode(bytes.NewReader(data), imaging.AutoOrientation(true))
-		if err != nil {
-			return nil, errors.New("image is not safely decodable")
-		}
-		var encoded bytes.Buffer
-		encoder := png.Encoder{CompressionLevel: png.BestSpeed}
-		if err := encoder.Encode(&encoded, decoded); err != nil {
-			return nil, errors.New("could not prepare clipboard image")
-		}
-		return encoded.Bytes(), nil
-	default:
-		return nil, errors.New("copy supports PNG and JPEG images; save other formats instead")
-	}
 }
 
 func decodeUIBody(w http.ResponseWriter, r *http.Request, v any) bool {

@@ -77,8 +77,15 @@ expand **Send to a computer**, or choose **ClipSend** in another app's Share men
 The Share extension sends directly to a paired, receiving computer. Receiving
 starts off on first use. Its toggle is remembered across ClipSend and shell restarts;
 closing the panel leaves receiving on. Turning it off keeps it off after restarts.
-New items never overwrite the clipboard automatically. Copy text or PNG/JPEG
-images, save an attachment, or clear a delivery explicitly. Saving refuses to
+
+Send a single text item, URL, or supported image to paste it directly into the
+focused Linux app. ClipSend uses `wl-copy` once after receipt. Text and URLs
+stay plain text. Screenshots and photos go on the clipboard as PNG. The desktop
+notification confirms the copy without taking keyboard focus.
+
+Other files and multi-item deliveries open Inbox and leave the clipboard alone.
+If copying fails, the delivery still appears in Inbox. You can copy again, open,
+save, or clear items there. Save keeps the original bytes and refuses to
 overwrite an existing file.
 
 While the panel is running, ordinary CLI sends delegate to its private local
@@ -279,8 +286,8 @@ attachments. Stale mobile temporary files are removed at the next app launch.
 The desktop inbox lives under `$XDG_CACHE_HOME/clipsend/inbox` (normally
 `~/.cache/clipsend/inbox`), is capped at 32 deliveries and 256 MiB including pending
 uploads, and clears on process exit or restart. Incomplete uploads expire after
-two minutes; completed desktop deliveries expire after 24 hours. Explicit Copy
-uses the OS clipboard, whose own retention is outside ClipSend. Explicit Save or
+two minutes; completed desktop deliveries expire after 24 hours. The OS clipboard and
+clipboard history can retain copied content after you clear Inbox. Explicit Save or
 Share creates a copy controlled by the chosen destination.
 
 A scanned invitation pins the computer's certificate. Subsequent direct transfers

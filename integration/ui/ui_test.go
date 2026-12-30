@@ -303,6 +303,12 @@ func TestRealUIReceiveIntegrityAndRevocation(t *testing.T) {
 	if code != 204 {
 		t.Fatalf("completion status %d", code)
 	}
+	if e := h.wait("incoming", "incoming"); e["clipboard"] != "" {
+		t.Fatal("mixed transfer unexpectedly targeted the clipboard")
+	}
+	if _, err := os.Stat(filepath.Join(h.config, "clipboard-fixture")); !os.IsNotExist(err) {
+		t.Fatal("mixed transfer touched the clipboard")
+	}
 	h.send("inbox", "inbox", event{})
 	inbox := h.wait("inbox", "result")
 	items, ok := inbox["items"].([]any)
@@ -450,8 +456,9 @@ func TestPairWhileReceivingAndCopyImages(t *testing.T) {
 		if code != 204 {
 			t.Fatalf("image completion: %d", code)
 		}
-		h.send("copy-"+format, "copy", event{"transferId": id, "itemId": "picture"})
-		h.wait("copy-"+format, "result")
+		if e := h.wait("incoming", "incoming"); e["clipboard"] != "copied" {
+			t.Fatalf("%s was not copied on receipt", format)
+		}
 		copied, err := os.ReadFile(filepath.Join(h.config, "clipboard-fixture"))
 		if err != nil {
 			t.Fatal(err)
@@ -462,6 +469,12 @@ func TestPairWhileReceivingAndCopyImages(t *testing.T) {
 		}
 		if format == "png" && !bytes.Equal(copied, data) {
 			t.Fatal("PNG clipboard bytes changed")
+		}
+		h.send("copy-"+format, "copy", event{"transferId": id, "itemId": "picture"})
+		h.wait("copy-"+format, "result")
+		manual, err := os.ReadFile(filepath.Join(h.config, "clipboard-fixture"))
+		if err != nil || !bytes.Equal(manual, copied) {
+			t.Fatal("manual and automatic Copy differ")
 		}
 		original, _, err := image.Decode(bytes.NewReader(data))
 		if err != nil {

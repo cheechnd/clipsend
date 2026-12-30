@@ -112,9 +112,12 @@ invitation material. Public device-list events contain only aliases and names.
 
 The panel owns one backend process across monitors. A mode-0600 Unix socket in
 the private config directory lets ordinary CLI sends delegate to that process;
-both sides verify the peer UID. It is not a network API. Clipboard operations
-remain explicit, saves never overwrite, and EOF or termination cancels work and
-cleans temporary data. Pairing pauses and then restores the receiving listener.
+both sides verify the peer UID. It is not a network API. After a successful
+incoming completion, the backend tries one clipboard write for standalone text
+or one image. The local `incoming` event reports `clipboard` as `copied`,
+`failed`, or an empty string for skipped deliveries. Clipboard errors do not
+change the HTTP result. Listing or restoring Inbox never repeats the copy.
+Saves never overwrite, and EOF or termination cancels work and cleans temporary data. Pairing pauses and then restores the receiving listener.
 
 The local UI `open` command takes `transferId` and `itemId`, never a source path.
 It opens a supported attachment with the system viewer using a private preview

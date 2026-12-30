@@ -167,6 +167,11 @@ Item {
     setNotice("Cancelling pairing…")
   }
 
+  function notifyCopied(image) {
+    Quickshell.execDetached(["omarchy-notification-send", "--app-name", "ClipSend", "--transient",
+      "ClipSend", image ? "Image copied to clipboard" : "Text copied to clipboard"])
+  }
+
   function receiveLine(line) {
     var event
     try { event = JSON.parse(line) } catch (e) { return }
@@ -204,7 +209,15 @@ Item {
     for (let i = 0; i < (next.effects || []).length; i++) request(next.effects[i])
     if (event.version === 1 && event.type === "incoming") {
       revealInbox = true
-      if (shell) shell.summon("clipsend.omarchy", "{}")
+      if (event.clipboard === "copied") {
+        // Leave keyboard focus with the app where the user is about to paste.
+        var image = !!(event.attachments && event.attachments.length)
+        copiedItem = { transferId: event.transferId, itemId: image ? event.attachments[0].id : "" }
+        copyTimer.restart()
+        notifyCopied(image)
+      } else if (shell) {
+        shell.summon("clipsend.omarchy", "{}")
+      }
     }
   }
 

@@ -28,6 +28,14 @@ const base = () => ({
 });
 const result = (id, extra = {}) => ({ version: 1, id, type: 'result', ...extra });
 
+for (const clipboard of ['copied', 'failed', '', undefined]) {
+  const state = reduce(base(), {version: 1, type: 'incoming', alias: 'iPhone', text: 'private', clipboard});
+  assert.deepEqual(json(state.effects), ['inbox']);
+  assert.equal(state.notice.includes('Copied to clipboard'), clipboard === 'copied');
+  assert.equal(state.notice.includes('Copy failed'), clipboard === 'failed');
+  assert.ok(!state.notice.includes('private'));
+}
+
 // Quiet refresh results cannot settle or replace the pending pair action.
 {
   let state = base();

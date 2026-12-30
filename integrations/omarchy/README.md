@@ -48,12 +48,17 @@ actions. Long text can expand in place. Deliveries appear newest first with rece
 inbox as one undoable batch. Clear removes a delivery immediately and offers Undo for eight seconds;
 consecutive clears share the Undo window. Temporary files are deleted after that
 window expires. Attachments have an explicit Open action for supported system
-viewers, as well as Save. Incoming deliveries automatically open Inbox on the
-active desktop output. The bar icon stays neutral; its underline marks an open panel. **Devices** holds pairing, rename/unpair, and an
+viewers, as well as Save. A single text item, URL, or supported image is copied with
+`wl-copy` when the transfer completes. A transient notification confirms success
+without opening the panel or stealing paste focus. The next panel open shows
+Inbox. Other files, batches (including text plus an image), and copy failures
+open Inbox immediately on the active desktop output. The bar icon stays neutral; its underline marks an open panel. **Devices** holds pairing, rename/unpair, and an
 explicit restart confirmation that explains what will be cleared.
-Opening the panel does not read the clipboard. Copy image offers PNG for clipboard
-compatibility. JPEG photos are decoded with their camera orientation and copied as
-PNG; Save preserves the original bytes. Other attachments can be explicitly saved.
+Opening the panel does not read or write the clipboard. Both automatic and manual
+copies offer plain UTF-8 text or PNG image bytes. PNG passes through unchanged.
+JPEG photos retain camera orientation. GIF, WebP and BMP are converted to PNG.
+HEIC, HEIF and AVIF use ImageMagick (`magick`) with the HEIF decoder. Animated
+images contribute their first frame. Save preserves the original bytes.
 Tab navigates controls and Ctrl+Tab switches views. Escape cancels an inline
 edit, recipient selection, or pairing/restart confirmation, then returns from
 a secondary view to Send before closing the panel. Navigation preserves drafts.

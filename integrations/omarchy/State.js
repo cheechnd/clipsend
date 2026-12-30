@@ -66,8 +66,11 @@ function reduce(state, event) {
   } else if (event.type === "inbox") {
     next.inbox = Array.isArray(event.items) ? event.items : []
   } else if (event.type === "incoming") {
-    next.noticeKind = "info"
+    next.noticeKind = event.clipboard === "copied" ? "success" : "info"
+    next.noticeAction = ""
     next.notice = "Received from " + String(event.alias || "device")
+    if (event.clipboard === "copied") next.notice += " · Copied to clipboard"
+    if (event.clipboard === "failed") next.notice += " · Copy failed"
     next.effects = ["inbox"]
   } else if (event.type === "pairing") {
     if (!state.pairCancelling)

@@ -430,7 +430,8 @@ FocusScope {
               delegate: Rectangle {
                 id: attachment
                 required property var modelData
-                readonly property bool copyable: modelData.mime === "image/png" || modelData.mime === "image/jpeg"
+                readonly property bool copyable: ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp",
+                  "image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence", "image/avif"].indexOf(modelData.mime) >= 0
                 width: transfer.width
                 implicitHeight: attachmentBody.implicitHeight + Style.space(16)
                 radius: Style.cornerRadius

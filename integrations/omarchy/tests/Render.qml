@@ -17,7 +17,12 @@ Window {
   property var frames: ["send", "chooser", "inbox", "clear", "undo", "devices", "empty", "busy", "retry", "retry-files", "pairing", "approval", "narrow", "narrow-send", "light", "drop", "link"]
   property int dismissals: 0
   QtObject { id: fakeShell; property string summoned: ""; function summon(id, payload) { summoned = id; return true } }
-  Plugin.Service { id: undoService; shell: fakeShell }
+  Plugin.Service {
+    id: undoService
+    shell: fakeShell
+    property string notification: ""
+    function notifyCopied(image) { notification = image ? "image" : "text" }
+  }
   QtObject {
     id: fixture
     property bool started: true
@@ -238,6 +243,11 @@ Window {
         undoService.clearItem("a")
         undoService.commitClears()
         window.assert(undoService.inbox.length === 2, "Unavailable backend restores item rather than silently losing it")
+        undoService.receiveLine(JSON.stringify({version:1, type:"incoming", alias:"iPhone", clipboard:"copied", transferId:"shot", attachments:[{id:"png"}]}))
+        window.assert(undoService.notification === "image" && fakeShell.summoned === "", "Copied screenshot leaves paste focus alone")
+        window.assert(undoService.copiedItem.itemId === "png", "Auto-copy marks the received image")
+        undoService.receiveLine(JSON.stringify({version:1, type:"incoming", clipboard:"copied", transferId:"url", text:"https://example.test"}))
+        window.assert(undoService.notification === "text" && fakeShell.summoned === "", "Copied URL leaves paste focus alone")
         undoService.receiveLine(JSON.stringify({version:1, type:"incoming", alias:"iPhone"}))
         window.assert(fakeShell.summoned === "clipsend.omarchy" && undoService.revealInbox, "Incoming delivery requests Inbox on the active output")
       }

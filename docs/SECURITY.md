@@ -49,7 +49,11 @@ text but can cause notifications for their permitted installation/app scope.
 The optional Omarchy service is a local frontend to the Go process. Its private
 Unix socket checks same-UID peers, and its JSON device list omits tokens and
 pairing secrets. Network-supplied labels are displayed as plain text. Receiving
-must be explicitly enabled and never writes the clipboard automatically.
+must be explicitly enabled. While enabled, a paired device can replace the
+desktop clipboard by sending one text item or supported image. Only a completed,
+validated transfer triggers a copy. ClipSend does not read the previous clipboard,
+watch for changes, or open received links automatically. Clearing Inbox does
+not erase clipboard history.
 The iOS Share extension has its own signed application identity and only the
 containing app's pairing Keychain access group. It uses the same certificate pin
 and rejects redirects; discovery does not grant trust.
